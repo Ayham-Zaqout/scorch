@@ -1,0 +1,336 @@
+@import "tailwindcss";
+
+@theme {
+  /* Colors */
+  --color-scorch-50: #fff5f0;
+  --color-scorch-100: #ffe8dc;
+  --color-scorch-200: #ffccb8;
+  --color-scorch-300: #ffa882;
+  --color-scorch-400: #ff7a4d;
+  --color-scorch-500: #ff4d1a;
+  --color-scorch-600: #e8390a;
+  --color-scorch-700: #c22a05;
+  --color-scorch-800: #9a2208;
+  --color-scorch-900: #7a1b08;
+  --color-scorch-950: #420d03;
+
+  --color-ember-50: #fffbef;
+  --color-ember-100: #fff3c4;
+  --color-ember-200: #ffe680;
+  --color-ember-300: #ffd640;
+  --color-ember-400: #ffc700;
+  --color-ember-500: #e8b000;
+  --color-ember-600: #b88a00;
+
+  --color-ink-50: #fbfaf8;
+  --color-ink-100: #f5f3ef;
+  --color-ink-200: #ebe7df;
+  --color-ink-300: #d8d2c6;
+  --color-ink-400: #b5ad9e;
+  --color-ink-500: #8a8270;
+  --color-ink-600: #6b6453;
+  --color-ink-700: #4a4438;
+  --color-ink-800: #2e2a22;
+  --color-ink-900: #1a1814;
+  --color-ink-950: #0e0d0b;
+
+  /* Fonts */
+  --font-sans: var(--font-inter), system-ui, sans-serif;
+  --font-display: var(--font-bebas), sans-serif;
+
+  /* Shadows */
+  --shadow-soft:
+    0 2px 8px -2px rgba(26, 24, 20, 0.06),
+    0 4px 16px -4px rgba(26, 24, 20, 0.04);
+
+  --shadow-card:
+    0 4px 24px -8px rgba(26, 24, 20, 0.08),
+    0 1px 3px -1px rgba(26, 24, 20, 0.04);
+
+  --shadow-card-hover:
+    0 12px 40px -12px rgba(255, 77, 26, 0.18),
+    0 4px 12px -4px rgba(26, 24, 20, 0.06);
+
+  --shadow-elevated:
+    0 8px 32px -8px rgba(26, 24, 20, 0.12),
+    0 2px 8px -2px rgba(26, 24, 20, 0.06);
+
+  --shadow-scorch: 0 8px 32px -8px rgba(255, 77, 26, 0.3);
+
+  /* Animations */
+  --animate-fade-in: fadeIn 0.5s ease-out forwards;
+  --animate-fade-up: fadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  --animate-fade-down: fadeDown 0.5s ease-out forwards;
+  --animate-scale-in: scaleIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  --animate-slide-up: slideUp 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  --animate-slide-right: slideRight 0.35s cubic-bezier(0.22, 1, 0.36, 1)
+    forwards;
+  --animate-flame: flame 2.5s ease-in-out infinite;
+  --animate-float: float 6s ease-in-out infinite;
+  --animate-shimmer: shimmer 1.8s linear infinite;
+  --animate-bounce-in: bounceIn 0.5s cubic-bezier(0.68, -0.55, 0.265, 1.55)
+    forwards;
+}
+
+/* Base */
+
+@layer base {
+  * {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    @apply bg-ink-50 text-ink-900 font-sans antialiased;
+    overflow-x: hidden;
+  }
+
+  ::selection {
+    @apply bg-scorch-500 text-white;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-track {
+    @apply bg-ink-100;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    @apply bg-ink-300 rounded-full;
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    @apply bg-scorch-400;
+  }
+}
+
+/* Custom Utilities */
+
+@utility container-sc {
+  @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+}
+
+@utility btn {
+  @apply inline-flex items-center justify-center gap-2 font-bold rounded-full transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed;
+}
+
+@utility btn-primary {
+  @apply btn bg-scorch-500 text-white px-6 py-3 hover:bg-scorch-400 hover:shadow-scorch active:scale-95;
+}
+
+@utility btn-secondary {
+  @apply btn bg-ink-100 text-ink-800 px-6 py-3 hover:bg-ink-200 active:scale-95 border border-ink-200;
+}
+
+@utility btn-ghost {
+  @apply btn text-ink-500 px-4 py-2 hover:text-ink-900 hover:bg-ink-100;
+}
+
+@utility btn-sm {
+  @apply px-4 py-2 text-sm;
+}
+
+@utility btn-lg {
+  @apply px-8 py-4 text-lg;
+}
+
+@utility card {
+  @apply bg-white border border-ink-200 rounded-3xl overflow-hidden shadow-card;
+}
+
+@utility input-sc {
+  @apply w-full bg-white border border-ink-200 rounded-xl px-4 py-3 text-ink-900 placeholder-ink-400 focus:outline-none focus:border-scorch-500 focus:ring-2 focus:ring-scorch-500/15 transition-all;
+}
+
+@utility label-sc {
+  @apply block text-sm font-semibold text-ink-600 mb-2;
+}
+
+@utility chip {
+  @apply inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-semibold transition-all;
+}
+
+@utility glass {
+  background: rgba(251, 250, 248, 0.82);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+}
+
+@utility text-gradient-scorch {
+  @apply bg-gradient-to-r from-scorch-500 via-scorch-600 to-scorch-700 bg-clip-text text-transparent;
+}
+
+@utility text-eyebrow {
+  @apply text-xs font-bold tracking-[0.2em] text-scorch-600 uppercase;
+}
+
+@utility shimmer-bg {
+  background: linear-gradient(
+    110deg,
+    transparent 25%,
+    rgba(26, 24, 20, 0.05) 50%,
+    transparent 75%
+  );
+  background-size: 200% 100%;
+}
+
+/* Extra utilities */
+
+@utility animate-delay-100 {
+  animation-delay: 100ms;
+}
+
+@utility animate-delay-200 {
+  animation-delay: 200ms;
+}
+
+@utility animate-delay-300 {
+  animation-delay: 300ms;
+}
+
+@utility animate-delay-500 {
+  animation-delay: 500ms;
+}
+
+@utility animate-delay-700 {
+  animation-delay: 700ms;
+}
+
+@utility text-balance {
+  text-wrap: balance;
+}
+
+@utility no-scrollbar {
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Keyframes */
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes fadeDown {
+  from {
+    opacity: 0;
+    transform: translateY(-16px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes scaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes slideUp {
+  from {
+    transform: translateY(100%);
+  }
+
+  to {
+    transform: translateY(0);
+  }
+}
+
+@keyframes slideRight {
+  from {
+    transform: translateX(100%);
+  }
+
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes flame {
+  0%,
+  100% {
+    transform: scale(1) rotate(-1deg);
+    opacity: 1;
+  }
+
+  50% {
+    transform: scale(1.05) rotate(1deg);
+    opacity: 0.85;
+  }
+}
+
+@keyframes float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-10px);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: -200% 0;
+  }
+
+  to {
+    background-position: 200% 0;
+  }
+}
+
+@keyframes bounceIn {
+  from {
+    opacity: 0;
+    transform: scale(0.3);
+  }
+
+  50% {
+    transform: scale(1.05);
+  }
+
+  70% {
+    transform: scale(0.95);
+  }
+
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
