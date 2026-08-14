@@ -283,9 +283,9 @@ export default function ItemDetail({ params: paramsPromise }) {
                         </div>
 
                         <div className="mt-8 sticky bottom-4">
-                            <div className="glass flex items-center gap-4 rounded-3xl border border-ink-200 p-4 shadow-elevated">
+                            <div className="glass flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 rounded-3xl border border-ink-200 p-4 shadow-elevated">
 
-                                <div className="flex items-center gap-2 rounded-full bg-white border border-ink-200 p-1.5 shadow-soft">
+                                <div className="flex items-center justify-between gap-2 rounded-full bg-white border border-ink-200 p-1.5 shadow-soft">
                                     <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                                         className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-ink-100 text-ink-600 transition-colors">
                                         <Minus className="h-4 w-4" />
