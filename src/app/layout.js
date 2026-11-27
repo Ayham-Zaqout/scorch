@@ -18,17 +18,19 @@ const bebas = Bebas_Neue({
 });
 
 export const metadata = {
-  title: "Scorch",
-  description: "Fire Grilled Burgers",
+  title: { default: "Scorch | Fire-Grilled Burgers & Shakes", template: "%s | Scorch" },
+  description: "Fire-grilled burgers, crispy chicken and hand-spun shakes. Order for pickup or delivery.",
 };
+
+export const viewport = { themeColor: "#1a1814" };
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="en" className={`${inter.variable} ${bebas.variable}`}>
-      <body>
+    <html lang="en" dir="ltr" data-scroll-behavior="smooth" className={`${inter.variable} ${bebas.variable}`}>
+      <body className="flex min-h-dvh flex-col">
         <CartProvider>
           <Navbar />
-          {children}
+          <main className="flex-1">{children}</main>
           <Footer />
         </CartProvider>
       </body>

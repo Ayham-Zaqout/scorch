@@ -1,16 +1,15 @@
-"use client";
-
-import { Flame, ArrowRight, MapPin, Star, Clock } from "lucide-react";
+import { Flame, ArrowRight, MapPin } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 
 const Hero = () => {
     return (
-        <section className="relative min-h-screen flex items-center overflow-hidden">
+        <section className="relative min-h-[34rem] lg:min-h-[40rem] flex items-center overflow-hidden">
             <div className="absolute inset-0">
                 <Image
                     src="/images/hero-restaurant.avif"
-                    alt="Scorch restaurant hero"
+                    alt=""
+                    sizes="100vw"
                     fill
                     priority
                     className="object-cover"
@@ -19,7 +18,7 @@ const Hero = () => {
                 <div className="absolute inset-0 bg-linear-to-t from-ink-950/60 via-transparent to-ink-950/20" />
             </div>
 
-            <div className="relative container-sc py-24 z-10">
+            <div className="relative container-sc pt-28 pb-16 z-10">
 
                 <div className="max-w-2xl">
 
@@ -32,7 +31,7 @@ const Hero = () => {
                         </div>
                     </div>
 
-                    <h1 className="font-display text-7xl sm:text-8xl lg:text-9xl tracking-wide text-white leading-[0.85]">
+                    <h1 className="font-display text-6xl sm:text-7xl lg:text-8xl tracking-wide text-white leading-[0.85]">
                         TASTE THE
                         <br />
                         <span className="text-gradient-scorch">BURN.</span>
@@ -55,26 +54,6 @@ const Hero = () => {
                             <MapPin className="h-5 w-5" />
                             Find Us
                         </Link>
-                    </div>
-
-                    <div className="flex flex-wrap items-center gap-6 mt-12">
-                        <div className="flex items-center gap-2">
-                            <div className="flex -space-x-1">
-                                {[1, 2, 3, 4, 5].map((i) => (
-                                    <Star key={i} className="h-4 w-4 text-ember-400 fill-ember-400" />
-                                ))}
-                            </div>
-                            <span className="text-sm text-white/80">
-                                <span className="font-bold text-white">4.9</span> from 12,000+ reviews
-                            </span>
-                        </div>
-
-                        <div className="h-5 w-px bg-white/20" />
-
-                        <div className="flex items-center gap-2 text-sm text-white/80">
-                            <Clock className="h-4 w-4 text-scorch-400" />
-                            <span>Avg delivery <span className="font-bold text-white">28 min</span></span>
-                        </div>
                     </div>
                 </div>
             </div>

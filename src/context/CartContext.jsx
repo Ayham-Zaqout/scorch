@@ -1,63 +1,70 @@
 "use client";
 
-import { createContext, useContext, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { cartSubtotal } from "@/lib/cartPricing";
 
 const CartContext = createContext(null);
+
+const CART_STORAGE_KEY = "scorch-cart";
 
 export function computeUnitPrice(basePrice, selectedOptions = []) {
     const extra = selectedOptions.reduce((sum, opt) => sum + (Number(opt.modifier) || 0), 0);
     return Number(basePrice) + extra;
 }
 
-const defaultItems = [
-    {
-        id: "1",
-        menu_item_id: "1",
-        name: "Double Fire Burger",
-        image_url: "/images/menu/chocolate-chip-cookies.avif",
-        quantity: 2,
-        unit_price: 12.5,
-        selected_options: [
-            { option: "Extra Cheese" },
-            { option: "Bacon" },
-        ],
-        special_instructions: "No onions",
-    },
-    {
-        id: "2",
-        menu_item_id: "2",
-        name: "Orange Juice",
-        image_url: "/images/menu/buffalo-wings.avif",
-        quantity: 1,
-        unit_price: 5,
-        selected_options: [
-            { option: "Large Size" },
-        ],
-        special_instructions: "",
-    },
-];
+function readStoredCart() {
+    if (typeof window === "undefined") return [];
+    try {
+        const raw = window.localStorage.getItem(CART_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : [];
+        return Array.isArray(parsed) ? parsed : [];
+    } catch {
+        return [];
+    }
+}
 
 export function CartProvider({ children }) {
     const [isCartOpen, setIsCartOpen] = useState(false);
-    const [items, setItems] = useState(defaultItems);
+    // Start empty; hydrate from localStorage after mount to avoid SSR mismatch.
+    const [items, setItems] = useState([]);
+    const [hydrated, setHydrated] = useState(false);
 
-    const openCart = () => setIsCartOpen(true);
-    const closeCart = () => setIsCartOpen(false);
+    useEffect(() => {
+        setItems(readStoredCart());
+        setHydrated(true);
+    }, []);
+
+    useEffect(() => {
+        if (!hydrated) return;
+        try {
+            window.localStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+        } catch {
+            // storage might be unavailable (private mode); ignore
+        }
+    }, [items, hydrated]);
+
+    const openCart = useCallback(() => setIsCartOpen(true), []);
+    const closeCart = useCallback(() => setIsCartOpen(false), []);
 
     const addItem = (newItem) => {
         setItems((prev) => {
             const existingIndex = prev.findIndex(
-                (i) => (i.menu_item_id && i.menu_item_id === newItem.menu_item_id) || i.name === newItem.name
+                (i) =>
+                    i.productId === newItem.productId &&
+                    i.special_instructions === (newItem.special_instructions || "") &&
+                    JSON.stringify([...(i.optionIds || [])].sort()) ===
+                        JSON.stringify([...(newItem.optionIds || [])].sort())
             );
             if (existingIndex > -1) {
                 const updated = [...prev];
                 updated[existingIndex] = {
                     ...updated[existingIndex],
-                    quantity: updated[existingIndex].quantity + newItem.quantity,
+                    quantity: Math.min(99, updated[existingIndex].quantity + newItem.quantity),
                 };
                 return updated;
             }
-            return [...prev, { ...newItem, id: String(Date.now()) }];
+            const id = globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+            return [...prev, { ...newItem, id }];
         });
         setIsCartOpen(true);
     };
@@ -78,7 +85,8 @@ export function CartProvider({ children }) {
         setItems([]);
     };
 
-    const subtotal = items.reduce((sum, item) => sum + item.unit_price * item.quantity, 0);
+    // Display estimate only (summed in cents); the server prices the real order.
+    const subtotal = cartSubtotal(items);
     const totalItems = items.reduce((sum, item) => sum + item.quantity, 0);
 
     return (
@@ -92,8 +100,10 @@ export function CartProvider({ children }) {
                 updateQuantity,
                 removeItem,
                 clearCart,
+                replaceItems: setItems,
                 subtotal,
                 totalItems,
+                hydrated,
             }}
         >
             {children}

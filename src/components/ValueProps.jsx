@@ -1,11 +1,11 @@
-import { Flame, Clock, Snowflake, } from "lucide-react";
+import { Flame, Store, Snowflake } from "lucide-react";
 
 
 const ValueProps = () => {
 
     const valueProps = [
         { icon: Flame, title: 'Fire-Grilled', desc: 'Charred over open flame — not a flat-top in sight.' },
-        { icon: Clock, title: '28-Min Delivery', desc: 'Average delivery under 30 minutes, or your dessert is free.' },
+        { icon: Store, title: 'Pickup or Delivery', desc: 'Order online and choose the Scorch closest to you.' },
         { icon: Snowflake, title: 'Never Frozen', desc: 'Fresh beef delivered daily. It has never seen a freezer.' },
     ];
 

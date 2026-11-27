@@ -4,9 +4,12 @@ import { useEffect, useState, use } from "react";
 import Link from "next/link";
 import Image from "next/image";
 
-import { menu } from "@/data/menu";
-import { optionGroups } from "@/data/options";
+import { getProductBySlug } from "@/api";
+import { formatPrice, lineTotal, mapProduct } from "@/lib/format";
+import { tagConfig, tagStyle } from "@/data/tags";
+import StateMessage from "@/components/StateMessage";
 import ItemOptions from "@/components/ItemOptions";
+import { useCart } from "@/context/CartContext";
 
 import {
     Flame,
@@ -31,6 +34,11 @@ export default function ItemDetail({ params: paramsPromise }) {
     const [quantity, setQuantity] = useState(1);
     const [selected, setSelected] = useState([]);
     const [instructions, setInstructions] = useState("");
+    const [added, setAdded] = useState(false);
+    const [failed, setFailed] = useState(false);
+    const [reloadKey, setReloadKey] = useState(0);
+
+    const { addItem } = useCart();
 
 
 
@@ -38,50 +46,80 @@ export default function ItemDetail({ params: paramsPromise }) {
 
         if (!slug) return;
         setLoading(true);
+        setFailed(false);
+        let isMounted = true;
 
-        const localItem = menu.find(
-            (i) => i.slug === slug
-        );
+        async function fetchDetail() {
+            let fetchedItem = null;
+            let mappedOptions = [];
 
-        if (!localItem) {
-            setLoading(false);
-            return;
-        }
+            try {
+                const apiRes = await getProductBySlug(slug);
+                if (apiRes && apiRes.id) {
+                    fetchedItem = mapProduct(apiRes);
 
-        setItem(localItem);
-        const mappedOptions = [];
-
-        if (localItem.option_groups && localItem.option_groups.length > 0) {
-            localItem.option_groups.forEach((groupKey) => {
-                const grp = optionGroups[groupKey];
-
-                if (grp) {
-                    grp.choices.forEach((choice) => {
-                        mappedOptions.push({
-                            id: choice.id, group_name: grp.label, group_type: grp.type, option_name: choice.label, price_modifier: choice.price, is_default: choice.default || false,
+                    if (apiRes.optionGroups && apiRes.optionGroups.length > 0) {
+                        apiRes.optionGroups.forEach((og) => {
+                            const grp = og.optionGroup || og;
+                            if (grp && grp.options) {
+                                grp.options.forEach((opt) => {
+                                    mappedOptions.push({
+                                        id: opt.id,
+                                        group_name: grp.name,
+                                        group_min: Number(grp.minSelections) || 0,
+                                        group_max: grp.selectionType === "SINGLE"
+                                            ? 1
+                                            : (grp.maxSelections ?? null),
+                                        group_type: grp.selectionType === "SINGLE" ? "single" : "multiple",
+                                        option_name: opt.name,
+                                        price_modifier: Number(opt.priceModifier || opt.price_modifier || 0),
+                                        is_default: opt.isDefault || opt.is_default || false,
+                                    });
+                                });
+                            }
                         });
-                    });
+                    }
                 }
-            });
+            } catch (e) {
+                // 404 means "no such item"; anything else is a load failure
+                if (isMounted && e?.response?.status !== 404) setFailed(true);
+            }
+
+            if (!isMounted) return;
+
+            if (fetchedItem) {
+                setItem(fetchedItem);
+                setOptions(mappedOptions);
+
+                const defaults = mappedOptions
+                    .filter((o) => o.is_default)
+                    .map((o) => ({
+                        id: o.id,
+                        group: o.group_name,
+                        option: o.option_name,
+                        modifier: Number(o.price_modifier),
+                    }));
+                setSelected(defaults);
+            } else {
+                setItem(null);
+            }
+            setLoading(false);
         }
 
-        setOptions(mappedOptions);
+        fetchDetail();
+        return () => { isMounted = false; };
+    }, [slug, reloadKey]);
 
-        const defaults = mappedOptions
-            .filter((o) => o.is_default)
-            .map((o) => ({
-                group: o.group_name,
-                option: o.option_name,
-                modifier:
-                    Number(o.price_modifier),
-            }));
-        setSelected(defaults);
-        setLoading(false);
-    }, [slug]);
+
 
     const toggleOption = (opt) => {
         setSelected((prev) => {
             if (opt.group_type === "single") {
+                // An optional single-choice group can be cleared by tapping the choice again.
+                const alreadyChosen = prev.some((p) => p.id === opt.id);
+                if (alreadyChosen && opt.group_min === 0) {
+                    return prev.filter((p) => p.id !== opt.id);
+                }
                 const filtered = prev.filter(
                     (p) =>
                         p.group !== opt.group_name
@@ -89,6 +127,7 @@ export default function ItemDetail({ params: paramsPromise }) {
                 return [
                     ...filtered,
                     {
+                        id: opt.id,
                         group: opt.group_name,
                         option: opt.option_name,
                         modifier:
@@ -112,9 +151,15 @@ export default function ItemDetail({ params: paramsPromise }) {
                 );
             }
 
+            const inGroup = prev.filter((p) => p.group === opt.group_name).length;
+            if (opt.group_max != null && inGroup >= opt.group_max) {
+                return prev; // group is full; deselect something first
+            }
+
             return [
                 ...prev,
                 {
+                    id: opt.id,
                     group: opt.group_name,
                     option: opt.option_name,
                     modifier:
@@ -150,37 +195,78 @@ export default function ItemDetail({ params: paramsPromise }) {
         sum + (Number(opt.modifier) || 0), 0
     );
 
-    const unitPrice = basePrice + modifierTotal;
-    const totalPrice = unitPrice * quantity;
+    const unitPrice = (Math.round(basePrice * 100) + Math.round(modifierTotal * 100)) / 100;
+    const totalPrice = lineTotal(unitPrice, quantity);
+
+    // Groups the customer still has to choose from (the server enforces
+    // nothing here yet, so the storefront must not let an incomplete choice through).
+    const missingGroups = Object.entries(groupedOptions)
+        .filter(([name, opts]) => {
+            const chosen = selected.filter((s) => s.group === name).length;
+            return chosen < (opts[0].group_min || 0);
+        })
+        .map(([name]) => name);
+    const canAdd = !!item && item.is_available && missingGroups.length === 0;
+
+    const handleAddToCart = () => {
+        if (!canAdd) return;
+        addItem({
+            productId: item.id,
+            slug: item.slug,
+            name: item.name,
+            image_url: item.image_url,
+            quantity,
+            unit_price: unitPrice,
+            selected_options: selected.map((s) => ({
+                option: s.option,
+                modifier: Number(s.modifier) || 0,
+            })),
+            optionIds: selected.map((s) => s.id),
+            special_instructions: instructions.trim() || "",
+        });
+        setAdded(true);
+        setTimeout(() => setAdded(false), 1500);
+    };
 
     if (loading) {
         return (
-            <div className="pt-24 min-h-screen flex items-center justify-center">
-                <div className="flex flex-col items-center gap-4">
-                    <Flame className="h-12 w-12 text-scorch-500" />
-                    <p className="text-ink-400">Loading...</p>
+            <div className="pt-24 pb-20 min-h-dvh">
+                <div className="container-sc grid gap-8 lg:grid-cols-2 animate-pulse">
+                    <div className="aspect-4/3 rounded-3xl bg-ink-100" />
+                    <div className="space-y-4">
+                        <div className="h-12 w-2/3 rounded bg-ink-200" />
+                        <div className="h-5 w-full rounded bg-ink-100" />
+                        <div className="h-5 w-4/5 rounded bg-ink-100" />
+                    </div>
                 </div>
+            </div>
+        );
+    }
+
+    if (failed) {
+        return (
+            <div className="pt-28 pb-20 min-h-dvh container-sc">
+                <StateMessage error title="Couldn't load this item" onRetry={() => setReloadKey((k) => k + 1)}>
+                    Please check your connection and try again.
+                </StateMessage>
             </div>
         );
     }
 
     if (!item) {
         return (
-            <div className="pt-24 min-h-screen flex flex-col items-center justify-center gap-6">
-                <h1 className="font-display text-6xl text-ink-900">
-                    NOT FOUND
-                </h1>
-                <p className="text-ink-500">
+            <div className="pt-28 pb-20 min-h-dvh container-sc">
+                <StateMessage
+                    title="Item not found"
+                    action={<Link href="/menu" className="btn-primary btn-sm mt-1">Back to menu</Link>}
+                >
                     This item doesn&apos;t exist or is no longer available.
-                </p>
-                <Link href="/menu" className="btn-primary">
-                    Back to Menu
-                </Link>
+                </StateMessage>
             </div>
         );
     }
     return (
-        <div className="pt-24 pb-20 bg-ink-50 min-h-screen">
+        <div className="pt-24 pb-20 bg-ink-50 min-h-dvh">
 
             <div className="container-sc">
 
@@ -197,7 +283,7 @@ export default function ItemDetail({ params: paramsPromise }) {
                         <div className="relative overflow-hidden rounded-3xl aspect-4/3 shadow-elevated">
                             {item.image_url && (
                                 <Image
-                                    src={item.image_url}
+                                    src={item.image_url || item.imageUrl} unoptimized
                                     alt={item.name}
                                     fill
                                     className="object-cover"
@@ -210,20 +296,8 @@ export default function ItemDetail({ params: paramsPromise }) {
                             item.tags.length > 0 && (
                                 <div className="absolute top-4 left-4 flex flex-wrap gap-2">
                                     {item.tags.map((tag) => (
-                                        <span
-                                            key={tag}
-                                            className={`chip ${tag === "spicy"
-                                                ? "bg-scorch-500 text-white"
-                                                : tag === "new"
-                                                    ? "bg-ember-400 text-ink-900"
-                                                    : tag === "signature"
-                                                        ? "bg-ink-900 text-white"
-                                                        : "bg-white/90 text-ink-700"
-                                                }`}>
-                                            {tag === "spicy" && (
-                                                <Flame className="h-3 w-3" />
-                                            )}
-                                            {tag.toUpperCase()}
+                                        <span key={tag} className={`chip text-xs shadow-soft ${tagStyle[tag] || tagStyle.default}`}>
+                                            {tagConfig[tag]?.label || tag}
                                         </span>
                                     ))}
                                 </div>
@@ -235,7 +309,7 @@ export default function ItemDetail({ params: paramsPromise }) {
                                 {item.name}
                             </h1>
                             <span className="text-3xl font-bold text-scorch-600 shrink-0">
-                                ${basePrice.toFixed(2)}
+                                {formatPrice(basePrice)}
                             </span>
                         </div>
 
@@ -255,12 +329,14 @@ export default function ItemDetail({ params: paramsPromise }) {
                                     </span>
                                 </div>
                             )}
-                            <div className="flex items-center gap-1.5 rounded-full bg-ink-100 border border-ink-200 px-3 py-1.5">
-                                <Clock className="h-4 w-4 text-ink-500" />
-                                <span className="text-sm text-ink-600 font-medium">
-                                    ~15 min prep
-                                </span>
-                            </div>
+                            {item.prep_minutes > 0 && (
+                                <div className="flex items-center gap-1.5 rounded-full bg-ink-100 border border-ink-200 px-3 py-1.5">
+                                    <Clock className="h-4 w-4 text-ink-500" />
+                                    <span className="text-sm text-ink-600 font-medium">
+                                        ~{item.prep_minutes} min prep
+                                    </span>
+                                </div>
+                            )}
                         </div>
 
                         <ItemOptions
@@ -274,6 +350,8 @@ export default function ItemDetail({ params: paramsPromise }) {
                             </h3>
 
                             <textarea
+                                dir="auto"
+                                aria-label="Special instructions"
                                 value={instructions}
                                 onChange={(e) => setInstructions(e.target.value)}
                                 placeholder="No onions, extra crispy, well done..."
@@ -286,19 +364,20 @@ export default function ItemDetail({ params: paramsPromise }) {
                             <div className="glass flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4 rounded-3xl border border-ink-200 p-4 shadow-elevated">
 
                                 <div className="flex items-center justify-between gap-2 rounded-full bg-white border border-ink-200 p-1.5 shadow-soft">
-                                    <button type="button" onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                                    <button type="button" aria-label="Decrease quantity" disabled={quantity <= 1} onClick={() => setQuantity((q) => Math.max(1, q - 1))}
                                         className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-ink-100 text-ink-600 transition-colors">
                                         <Minus className="h-4 w-4" />
                                     </button>
 
-                                    <span className="w-8 text-center text-lg font-bold text-ink-900">
+                                    <span aria-live="polite" className="w-8 text-center text-lg font-bold text-ink-900">
                                         {quantity}
                                     </span>
 
                                     <button
                                         type="button"
+                                        aria-label="Increase quantity"
                                         onClick={() =>
-                                            setQuantity((q) => q + 1)
+                                            setQuantity((q) => Math.min(99, q + 1))
                                         }
                                         className="flex h-9 w-9 items-center justify-center rounded-full hover:bg-ink-100 text-ink-600 transition-colors"
                                     >
@@ -309,12 +388,20 @@ export default function ItemDetail({ params: paramsPromise }) {
 
                                 <button
                                     type="button"
-                                    className="btn-primary flex-1 py-4 text-lg justify-center">
+                                    onClick={handleAddToCart}
+                                    disabled={!canAdd}
+                                    className="btn-primary flex-1 py-4 text-lg justify-center disabled:opacity-60 disabled:pointer-events-none">
                                     <ShoppingBag className="h-5 w-5" />
-                                    Add to Cart
-                                    <span className="ml-2 font-bold">
-                                        ${totalPrice.toFixed(2)}
-                                    </span>
+                                    {!item.is_available
+                                        ? "Currently unavailable"
+                                        : missingGroups.length > 0
+                                            ? `Choose ${missingGroups[0]}`
+                                            : added ? "Added to Cart!" : "Add to Cart"}
+                                    {canAdd && (
+                                        <span className="ml-2 font-bold">
+                                            {formatPrice(totalPrice)}
+                                        </span>
+                                    )}
                                 </button>
                             </div>
                         </div>
