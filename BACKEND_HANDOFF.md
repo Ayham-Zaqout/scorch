@@ -1,15 +1,30 @@
-# Backend handoff (storefront needs)
+# Scorch integration and deployment
 
-Storefront uses: `GET /categories`, `GET /products?available=true[&featured=true]`, `GET /products/:slug`,
-`GET /locations`, `POST /orders`, `GET /orders/track/:orderNumber`. All existing; no contract changes were made.
+The storefront and dashboard use the same backend through the same-origin `/api/backend` proxy. Set `API_URL` (or `NEXT_PUBLIC_API_URL`) to the backend origin before building each frontend.
 
-## Blocking
-- Neon DB is missing the migration adding `imagePublicId` to Category and Location: `/categories` and `/locations` return 500 (Prisma P2022).
+## Implemented
 
-## Needed for production
-1. **POST /orders hardening**: reject closed locations (`isOpen=false`); enforce option-group `minSelections`/`maxSelections`/SINGLE; verify `productId`s are unique-safe (the product count check breaks when the same product appears on two lines); require `deliveryAddress.street` for DELIVERY; return field-level 400 errors (`{ message, errors:[{field,message}] }`); accept an `Idempotency-Key` header so retries/double taps never create two orders.
-2. **Pricing**: `deliveryFee` and `taxAmount` are always 0 and there are no discounts. Add them server-side and keep returning `subtotal/deliveryFee/taxAmount/totalAmount` (the storefront already displays them). Expose currency (`currency: "USD"` on a settings/location endpoint); the storefront assumes USD.
-3. **Auth**: `GET /orders`, `GET /orders/:id`, `PATCH /orders/:id/status` are unauthenticated. Protect them (admin JWT). Keep `GET /orders/track/:orderNumber` public but return only customer-safe fields (no full email/phone), and use a higher-entropy order number or require number + phone/email.
-4. **Order statuses** used by the storefront: `PENDING, CONFIRMED, PREPARING, READY, COMPLETED, CANCELLED`. Set `estimatedMinutes` when the dashboard confirms an order (shown on the tracking page).
-5. **Live updates**: none exists; the storefront polls `GET /orders/track/:n` every 10s while the tab is visible. Preferred: SSE `GET /orders/track/:n/events` emitting `{ status, estimatedMinutes, updatedAt }` on change (or a websocket room per order number).
-6. **Opening hours**: `openingHours` is free-form JSON. Standardise on `{ weekday, weekend }` (the storefront renders string or that shape).
+- Public catalog and order creation; authenticated ADMIN access for catalog changes, orders, analytics and uploads.
+- Server-side option/location validation, integer-cent pricing, duplicate-product lines and UUID request idempotency (`idempotencyKey` in the order body).
+- Random order numbers and public tracking responses without customer contact or address data.
+- Validated order transitions with optional `expectedStatus` and atomic conflict checks.
+- Refresh-token rotation using an HttpOnly cookie through the frontend proxy.
+- Additive migrations for authentication, order idempotency and image public IDs.
+
+## Deployment requirements
+
+Run the backend with `npm start`; its prestart applies migrations. Configure `DATABASE_URL`, two distinct random JWT secrets of at least 32 characters (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`), and the exact `STORE_URL`/`DASHBOARD_URL` origins. Configure Cloudinary for uploads. See the backend `.env.example`.
+
+Create the first administrator explicitly with `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (at least 12 characters), optional `BOOTSTRAP_ADMIN_NAME`, then `npm run db:seed`. Existing accounts are preserved. No default administrator credentials are included.
+
+## Remaining limitations
+
+- Tracking polls every 10 seconds and dashboard orders every 15 seconds while visible; no WebSocket/SSE channel is implemented.
+- Coupons, editable business settings and password-reset email delivery are not implemented. Their interfaces must not claim success.
+- Currency is currently USD; delivery fee and tax retain their existing zero values until business rules are configured.
+- Large order lists still need server pagination as volume grows.
+- Cloudinary uploads and live production administrator provisioning were not exercised during this review.
+
+## Verification
+
+A real isolated PostgreSQL database with fictional fixtures was used for six backend regression tests, including permissions, order pricing, idempotency, tracking privacy, status conflicts and token rotation. Browser checks covered storefront checkout to dashboard status update, session refresh and responsive layouts. Frontend lint, unit checks and production builds passed. Production customer records were not used for testing.

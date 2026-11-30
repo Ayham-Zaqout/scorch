@@ -30,7 +30,13 @@ export default function LocationsPage() {
   }, []);
 
   useEffect(() => {
-    load();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) load();
+    });
+    return () => {
+      active = false;
+    };
   }, [load]);
 
   return (
@@ -46,7 +52,8 @@ export default function LocationsPage() {
             OUR LOCATIONS
           </h1>
           <p className="mt-4 max-w-2xl text-ink-600">
-            Pick the Scorch closest to you. You choose your location again when you check out.
+            Pick the Scorch closest to you. You choose your location again when
+            you check out.
           </p>
         </div>
 
@@ -57,13 +64,18 @@ export default function LocationsPage() {
             Please check your connection and try again.
           </StateMessage>
         ) : locations.length === 0 ? (
-          <StateMessage title="No locations yet">Please check back soon.</StateMessage>
+          <StateMessage title="No locations yet">
+            Please check back soon.
+          </StateMessage>
         ) : (
           <ul className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {locations.map((loc, i) => {
               const open = loc.isOpen !== false;
               return (
-                <li key={loc.id} className="flex flex-col overflow-hidden rounded-3xl border border-ink-200 bg-white shadow-card">
+                <li
+                  key={loc.id}
+                  className="flex flex-col overflow-hidden rounded-3xl border border-ink-200 bg-white shadow-card"
+                >
                   <div className="relative h-40 bg-ink-100">
                     {loc.imageUrl ? (
                       <Image
@@ -76,15 +88,22 @@ export default function LocationsPage() {
                         className="object-cover"
                       />
                     ) : (
-                      <MapPin className="m-auto h-8 w-8 text-ink-300" aria-hidden="true" />
+                      <MapPin
+                        className="m-auto h-8 w-8 text-ink-300"
+                        aria-hidden="true"
+                      />
                     )}
-                    <span className={`absolute left-3 top-3 chip text-xs shadow-soft ${open ? "bg-green-700 text-white" : "bg-ink-800 text-white"}`}>
+                    <span
+                      className={`absolute left-3 top-3 chip text-xs shadow-soft ${open ? "bg-green-700 text-white" : "bg-ink-800 text-white"}`}
+                    >
                       {open ? "Open" : "Closed"}
                     </span>
                   </div>
 
                   <div className="flex flex-1 flex-col p-5">
-                    <h2 className="text-lg font-bold text-ink-900">{loc.name}</h2>
+                    <h2 className="text-lg font-bold text-ink-900">
+                      {loc.name}
+                    </h2>
                     <p className="mt-1 text-sm text-ink-600">
                       {loc.addressLine}, {loc.city}
                     </p>
@@ -92,14 +111,24 @@ export default function LocationsPage() {
                     <div className="mt-3 space-y-1.5 border-t border-ink-100 pt-3 text-sm text-ink-600">
                       {hoursLines(loc.openingHours).map((line) => (
                         <p key={line} className="flex items-center gap-2">
-                          <Clock className="h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
+                          <Clock
+                            className="h-4 w-4 shrink-0 text-ink-500"
+                            aria-hidden="true"
+                          />
                           {line}
                         </p>
                       ))}
                       {loc.phone && (
                         <p className="flex items-center gap-2">
-                          <Phone className="h-4 w-4 shrink-0 text-ink-500" aria-hidden="true" />
-                          <a href={`tel:${loc.phone.replace(/[^\d+]/g, "")}`} dir="ltr" className="hover:text-scorch-700">
+                          <Phone
+                            className="h-4 w-4 shrink-0 text-ink-500"
+                            aria-hidden="true"
+                          />
+                          <a
+                            href={`tel:${loc.phone.replace(/[^\d+]/g, "")}`}
+                            dir="ltr"
+                            className="hover:text-scorch-700"
+                          >
                             {loc.phone}
                           </a>
                         </p>
