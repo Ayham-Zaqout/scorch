@@ -15,7 +15,7 @@ The storefront and dashboard use the same backend through the same-origin `/api/
 
 Run the backend with `npm start`; its prestart applies migrations. Configure `DATABASE_URL`, two distinct random JWT secrets of at least 32 characters (`JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`), and the exact `STORE_URL`/`DASHBOARD_URL` origins. Configure Cloudinary for uploads. See the backend `.env.example`.
 
-Create the first administrator explicitly with `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (at least 12 characters), optional `BOOTSTRAP_ADMIN_NAME`, then `npm run db:seed`. Existing accounts are preserved. No default administrator credentials are included.
+Create the first administrator explicitly with `BOOTSTRAP_ADMIN_EMAIL`, `BOOTSTRAP_ADMIN_PASSWORD` (at least 8 characters), optional `BOOTSTRAP_ADMIN_NAME`, then `npm run db:seed`. Existing accounts are preserved. No default administrator credentials are included.
 
 ## Remaining limitations
 
